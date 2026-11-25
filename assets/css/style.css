@@ -1,3 +1,8 @@
+/* Un élément marqué « hidden » doit disparaître, même si sa classe lui
+   impose un display (.form, .doc…). Sans cette règle, les deux formulaires
+   de l'espace membres s'affichent l'un sous l'autre. */
+[hidden]{display:none!important}
+
 
 :root{
   color-scheme:light;
