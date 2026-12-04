@@ -63,7 +63,12 @@
     if (!cap) {
       var fig = img.closest("figure");
       var fc = fig && fig.querySelector("figcaption");
-      cap = fc ? fc.textContent.trim() : img.alt;
+      /* Le saut de ligne de la legende separe le sujet de la date : sans cela,
+         textContent souderait les deux ("...de la garenovembre 2026"). */
+      cap = fc ? fc.innerHTML.replace(/<br\s*\/?>/gi, " · ")
+                             .replace(/<[^>]+>/g, "")
+                             .replace(/\s+/g, " ").trim()
+               : img.alt;
     }
     return cap;
   }
