@@ -154,3 +154,89 @@
     enveloppe.appendChild(b);
   });
 })();
+
+
+/* ---- Marque « Nouveau » -------------------------------------------------
+   Rien à tenir à jour : la fraîcheur se lit sur la date déjà affichée par
+   chaque carte. Passé FRAICHEUR jours, la marque disparaît d'elle-même. */
+(function () {
+  var FRAICHEUR = 30;
+  var MOIS = { "janvier":0,"février":1,"fevrier":1,"mars":2,"avril":3,"mai":4,"juin":5,
+               "juillet":6,"août":7,"aout":7,"septembre":8,"octobre":9,
+               "novembre":10,"décembre":11,"decembre":11 };
+  var RE = /(\d{1,2})\s+(janvier|février|fevrier|mars|avril|mai|juin|juillet|août|aout|septembre|octobre|novembre|décembre|decembre)\s+(\d{4})/gi;
+
+  /* La dernière date citée : « 28 et 29 novembre » reste neuve jusqu'au 29. */
+  function dateDe(bloc) {
+    if (bloc.dataset.date) {
+      var d = new Date(bloc.dataset.date + "T12:00:00");
+      return isNaN(d.getTime()) ? null : d;
+    }
+    /* Dans l'ordre de confiance : le champ de date, puis la ligne en
+       chasse fixe, puis le chapeau. Un querySelector groupé rendrait le
+       premier element du document, pas le plus fiable. */
+    var source = null, ou = [".date", ".mono", ".b p", "p"];
+    for (var k = 0; k < ou.length && !source; k++) {
+      var cand = bloc.querySelector(ou[k]);
+      if (cand) { RE.lastIndex = 0; if (RE.test(cand.textContent.toLowerCase())) source = cand; }
+    }
+    if (!source) return null;
+    var txt = source.textContent.toLowerCase(), m, dernier = null;
+    RE.lastIndex = 0;
+    while ((m = RE.exec(txt)) !== null) dernier = m;
+    if (!dernier) return null;
+    return new Date(+dernier[3], MOIS[dernier[2]], +dernier[1], 12);
+  }
+
+  function joursDepuis(d) { return (Date.now() - d.getTime()) / 86400000; }
+
+  function marque() {
+    var e = document.createElement("span");
+    e.className = "neuf"; e.textContent = "Nouveau";
+    return e;
+  }
+
+  var neufs = [];
+  var blocs = document.querySelectorAll(
+    "#accueil-actus article.card, .news article, .album-card");
+  Array.prototype.forEach.call(blocs, function (bloc) {
+    var d = dateDe(bloc);
+    if (!d) return;
+    var age = joursDepuis(d);
+    if (age < 0 || age > FRAICHEUR) return;
+    var tag = bloc.querySelector(".tag");
+    if (tag && tag.parentNode) tag.parentNode.insertBefore(marque(), tag.nextSibling);
+    else bloc.insertBefore(marque(), bloc.firstChild);
+    var titre = bloc.querySelector("h3");
+    var lien = bloc.querySelector("a[href]") || (bloc.tagName === "A" ? bloc : null);
+    if (titre && lien) neufs.push({ d: d, titre: titre.textContent.trim(),
+                                    href: lien.getAttribute("href") });
+  });
+
+  /* Le bandeau d'accueil : la section Actualités est à deux écrans du haut
+     de page, il faut donc annoncer la nouveauté dès l'arrivée. */
+  var hote = document.getElementById("bandeau-neuf");
+  if (!hote || !neufs.length) return;
+  neufs.sort(function (a, b) { return b.d - a.d; });
+  var n = neufs[0];
+  var quoi = document.createElement("span");
+  quoi.className = "quoi"; quoi.textContent = n.titre;
+  var quand = document.createElement("span");
+  quand.className = "quand";
+  quand.textContent = n.d.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
+  var voir = document.createElement("a");
+  voir.className = "btn sm"; voir.href = n.href; voir.textContent = "Découvrir";
+  hote.appendChild(marque());
+  hote.appendChild(quoi);
+  hote.appendChild(quand);
+  hote.appendChild(voir);
+  hote.className = "bandeau-neuf";
+  hote.hidden = false;
+  if (neufs.length > 1) {
+    var autres = document.createElement("span");
+    autres.className = "quand";
+    autres.textContent = "et " + (neufs.length - 1) +
+      (neufs.length - 1 > 1 ? " autres nouveautés" : " autre nouveauté");
+    hote.insertBefore(autres, voir);
+  }
+})();

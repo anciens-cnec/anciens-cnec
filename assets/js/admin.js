@@ -66,7 +66,12 @@ function demarrer() {
     if (!/^https:\/\//.test(lien)) return msg("m-doc", "Le lien doit commencer par https://", "erreur");
     try {
       await addDoc(collection(db, "documents"), {
-        titre: $("d-titre").value.trim(), categorie: $("d-cat").value, date: $("d-date").value, lien
+        titre: $("d-titre").value.trim(), categorie: $("d-cat").value,
+        date: $("d-date").value, lien,
+        /* Date de dépôt réelle : elle sert à signaler aux adhérents ce qui
+           est arrivé depuis leur dernière visite, quelle que soit la date
+           portée par le document lui-même. */
+        depotLe: serverTimestamp()
       });
       e.target.reset();
       msg("m-doc", "Document ajouté.");

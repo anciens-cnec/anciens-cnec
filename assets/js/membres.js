@@ -125,10 +125,14 @@ async function entrer(user) {
   }
   if (!fiche.exists()) { ecran("refuse"); return; }
   const d = fiche.data() || {};
+  /* Relevé avant que noterPassage ne l'écrase : c'est la visite précédente
+     qui sert de repère pour signaler les documents arrivés depuis. */
+  const visitePrecedente = d.derniereConnexion && typeof d.derniereConnexion.toMillis === "function"
+    ? d.derniereConnexion.toMillis() : 0;
   noterPassage(cle(user.email), d);
   $("e-nom").textContent = d.nom ? d.nom : user.email;
   try {
-    await chargerDocuments();
+    await chargerDocuments(visitePrecedente);
   } catch (err) {
     console.error(err);
     const p = document.createElement("p");
@@ -161,7 +165,7 @@ function afficherErreur(err) {
   msg("m-accueil", "Connexion impossible pour le moment (" + (err.code || "erreur") + "). Rechargez la page ; si le problème continue, écrivez au secrétariat.", "erreur");
 }
 
-async function chargerDocuments() {
+async function chargerDocuments(visitePrecedente) {
   const liste = $("e-docs");
   liste.textContent = "";
   const snap = await getDocs(query(collection(db, "documents"), orderBy("date", "desc")));
@@ -182,6 +186,16 @@ async function chargerDocuments() {
     const m = document.createElement("div"); m.className = "m";
     m.textContent = [d.categorie, d.date ? new Date(d.date + "T12:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }) : ""].filter(Boolean).join(" · ");
     txt.append(t, m);
+    /* « Nouveau » : déposé depuis la visite précédente. Rien à la première
+       connexion, où tout serait nouveau et le signal sans valeur. */
+    const depose = d.depotLe && typeof d.depotLe.toMillis === "function"
+      ? d.depotLe.toMillis()
+      : (d.date ? Date.parse(d.date + "T12:00:00") : 0);
+    if (visitePrecedente && depose > visitePrecedente) {
+      const neuf = document.createElement("span");
+      neuf.className = "neuf"; neuf.textContent = "Nouveau";
+      txt.appendChild(neuf);
+    }
     const tag = document.createElement("span"); tag.className = "tag warn"; tag.textContent = "Adhérents";
     const a = document.createElement("a"); a.className = "btn ghost sm"; a.href = d.lien; a.target = "_blank"; a.rel = "noopener"; a.textContent = "Ouvrir";
     ligne.append(ic, txt, tag, a);
